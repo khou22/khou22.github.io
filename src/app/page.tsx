@@ -12,6 +12,7 @@ import { ParallaxTextBackground } from "@/components/atoms/ParallaxTextBackgroun
 import { PhotographyCustomersGrid } from "@/components/organisms/PhotographyCustomersGrid/PhotographyCustomersGrid";
 import { ParallaxHoverCard } from "@/components/atoms/ParallaxHoverCard/ParallaxHoverCard";
 import { PhotoImage } from "@/components/atoms/PhotoImage/PhotoImage";
+import { TrackedPhotoLink } from "@/components/atoms/TrackedPhotoLink/TrackedPhotoLink";
 import { SocialLinks } from "@/components/molecules/SocialLinks/SocialLinks";
 import { BioSection } from "@/components/organisms/BioSection/BioSection";
 import { siteMetadata } from "@/constants/siteMetadata";
@@ -198,48 +199,48 @@ const HomePage = async () => {
           <h2 className="mb-8 w-full text-center md:mb-12">Prints Available</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-8">
             <FadeInView>
-              <Link
-                href={PAGES.PHOTOGRAPHY.PHOTO(
-                  "photography/San_Francisco_California_and_Powell_Street_Trolly_jpg",
-                )}
+              <TrackedPhotoLink
+                photoID="photography/San_Francisco_California_and_Powell_Street_Trolly_jpg"
+                listName="Homepage Prints Available"
+                index={0}
               >
                 <ParallaxHoverCard>
                   <PhotoImage photoID="photography/San_Francisco_California_and_Powell_Street_Trolly_jpg" />
                 </ParallaxHoverCard>
-              </Link>
+              </TrackedPhotoLink>
             </FadeInView>
             <FadeInView delayMS={200}>
-              <Link
-                href={PAGES.PHOTOGRAPHY.PHOTO(
-                  "photography/Shore_Stimulations_Dominican_Republic_Top_Down_Drone_Beach_jpg",
-                )}
+              <TrackedPhotoLink
+                photoID="photography/Shore_Stimulations_Dominican_Republic_Top_Down_Drone_Beach_jpg"
+                listName="Homepage Prints Available"
+                index={1}
               >
                 <ParallaxHoverCard>
                   <PhotoImage photoID="photography/Shore_Stimulations_Dominican_Republic_Top_Down_Drone_Beach_jpg" />
                 </ParallaxHoverCard>
-              </Link>
+              </TrackedPhotoLink>
             </FadeInView>
             <FadeInView delayMS={400}>
-              <Link
-                href={PAGES.PHOTOGRAPHY.PHOTO(
-                  "media/store/Hie_Shrine_Tokyo_Japan_jpg",
-                )}
+              <TrackedPhotoLink
+                photoID="photography/Hie_Shrine_Tokyo_Japan_jpg"
+                listName="Homepage Prints Available"
+                index={2}
               >
                 <ParallaxHoverCard>
                   <PhotoImage photoID="photography/Hie_Shrine_Tokyo_Japan_jpg" />
                 </ParallaxHoverCard>
-              </Link>
+              </TrackedPhotoLink>
             </FadeInView>
             <FadeInView className="block md:hidden" delayMS={600}>
-              <Link
-                href={PAGES.PHOTOGRAPHY.PHOTO(
-                  "photography/San_Francisco_Golden_Gate_Park_Satellite_Shot_jpg",
-                )}
+              <TrackedPhotoLink
+                photoID="photography/San_Francisco_Golden_Gate_Park_Satellite_Shot_jpg"
+                listName="Homepage Prints Available"
+                index={3}
               >
                 <ParallaxHoverCard>
                   <PhotoImage photoID="photography/San_Francisco_Golden_Gate_Park_Satellite_Shot_jpg" />
                 </ParallaxHoverCard>
-              </Link>
+              </TrackedPhotoLink>
             </FadeInView>
           </div>
           <div className="my-6 flex w-full flex-row items-center justify-center space-x-2 md:my-10">

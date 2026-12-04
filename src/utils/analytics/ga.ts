@@ -43,11 +43,12 @@ export type GAEcommerceItem = {
 export const sendGA4Event = (
   eventName: string,
   params?: Record<string, unknown>,
-): void => {
+): boolean => {
   if (typeof window === "undefined" || typeof window.gtag !== "function") {
-    return;
+    return false;
   }
   window.gtag("event", eventName, params);
+  return true;
 };
 
 /**
@@ -257,9 +258,9 @@ export const trackCheckoutError = (
 export const trackPurchase = (
   transactionId: string,
   cartItems: CartItem[],
-): void => {
+): boolean => {
   const { items, value } = cartItemsToGAItems(cartItems);
-  sendGA4Event("purchase", {
+  return sendGA4Event("purchase", {
     transaction_id: transactionId,
     currency: GA_CURRENCY,
     value,

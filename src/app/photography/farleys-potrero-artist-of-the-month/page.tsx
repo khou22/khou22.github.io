@@ -137,6 +137,7 @@ const FarleysPotreroFeaturedPage = () => {
       <div className="my-6">
         <h2>Prints Featured at Farley&#39;s</h2>
         <PhotoGallery
+          listName="Farley's Potrero"
           photoIDs={[
             "photography/San_Francisco_Golden_Gate_Park_Satellite_Shot_jpg",
             "photography/san_francisco/Ocean_Beach_at_Sunset_jpg",

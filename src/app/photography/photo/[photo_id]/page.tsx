@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { getSuggestedPhotos } from "@/utils/photos/getSuggestedPhotos";
 import { PhotoImage } from "@/components/atoms/PhotoImage/PhotoImage";
 import { PhotoTagBadge } from "@/components/atoms/PhotoTagBadge/PhotoTagBadge";
+import { TrackedPhotoLink } from "@/components/atoms/TrackedPhotoLink/TrackedPhotoLink";
 import { getPhotoSize } from "@/utils/photos/getPhotoSize";
 
 export type PageProps = {
@@ -124,16 +125,23 @@ const PhotoByIDPage = async ({
   const photoURL = `${siteMetadata.siteUrl}${PAGES.PHOTOGRAPHY.PHOTO(photoID)}`;
 
   const suggestedPhotoIDs = getSuggestedPhotos(photoID, 10);
-  const suggestedPhotoNodes = suggestedPhotoIDs.map((photoID) => {
-    return (
-      <PhotoImage
-        key={photoID}
-        photoID={photoID}
-        className="aspect-square h-full w-full object-contain"
-        isLink
-      />
-    );
-  });
+  const suggestedPhotoNodes = suggestedPhotoIDs.map(
+    (suggestedPhotoID, index) => {
+      return (
+        <TrackedPhotoLink
+          key={suggestedPhotoID}
+          photoID={suggestedPhotoID}
+          listName="Suggested Photos"
+          index={index}
+        >
+          <PhotoImage
+            photoID={suggestedPhotoID}
+            className="aspect-square h-full w-full object-contain"
+          />
+        </TrackedPhotoLink>
+      );
+    },
+  );
 
   // If a photo isn't for sale, show a different page.
   if (tags.includes(PhotoTags.NotForSale)) {

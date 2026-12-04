@@ -3,8 +3,8 @@
 import { SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { sendGTMEvent } from "@next/third-parties/google";
 import { usePostHog } from "posthog-js/react";
+import { sendGA4Event } from "@/utils/analytics/ga";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -51,12 +51,9 @@ export const ContactForm = () => {
         data.subject,
         data.message,
       );
-      sendGTMEvent({
-        event: "contact_form_submitted",
-        full_name: data.fullName,
-        email: data.email,
-        subject: data.subject,
-        message: data.message,
+      sendGA4Event("contact_form_submitted", {
+        subject_length: data.subject.length,
+        message_length: data.message.length,
       });
       posthog.capture("contact_form_submitted", {
         full_name: data.fullName,
@@ -71,14 +68,8 @@ export const ContactForm = () => {
       } else {
         setError("root", { message: `Unknown error: ${error}` });
       }
-      sendGTMEvent({
-        event: "contact_form_failed",
-        error:
-          error instanceof Error ? error.message : `Unknown error: ${error}`,
-        full_name: data.fullName,
-        email: data.email,
-        subject: data.subject,
-        message: data.message,
+      sendGA4Event("contact_form_failed", {
+        error_type: error instanceof Error ? error.name : "unknown",
       });
       posthog.capture("contact_form_failed", {
         error:

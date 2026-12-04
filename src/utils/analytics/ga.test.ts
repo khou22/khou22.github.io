@@ -36,9 +36,13 @@ describe("GA4 ecommerce analytics helpers", () => {
     delete window.gtag;
   });
 
-  test("sendGA4Event safely no-ops when window.gtag is undefined", () => {
+  test("sendGA4Event safely no-ops and returns false when window.gtag is undefined", () => {
     delete window.gtag;
-    expect(() => sendGA4Event("view_item", { value: 49 })).not.toThrow();
+    expect(() => {
+      expect(sendGA4Event("view_item", { value: 49 })).toBe(false);
+    }).not.toThrow();
+    window.gtag = gtagMock;
+    expect(sendGA4Event("view_item", { value: 49 })).toBe(true);
   });
 
   test("toGAPrintItem builds a GA4 ecommerce item payload", () => {
@@ -172,13 +176,16 @@ describe("GA4 ecommerce analytics helpers", () => {
       error_reason: "http_500",
     });
 
-    trackPurchase("cs_test_123", cartItems);
+    expect(trackPurchase("cs_test_123", cartItems)).toBe(true);
     expect(gtagMock).toHaveBeenCalledWith("event", "purchase", {
       transaction_id: "cs_test_123",
       currency: GA_CURRENCY,
       value: 198,
       items: expectedItems,
     });
+
+    delete window.gtag;
+    expect(trackPurchase("cs_test_123", cartItems)).toBe(false);
   });
 
   test("trackSearch trims query and ignores blank queries", () => {
