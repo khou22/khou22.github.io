@@ -113,7 +113,7 @@ const AerialSfPage = async () => {
       />
 
       <PageWrapper>
-        <PhotoGallery photoIDs={allPhotosIDs} />
+        <PhotoGallery photoIDs={allPhotosIDs} listName="San Francisco by Air" />
       </PageWrapper>
     </>
   );

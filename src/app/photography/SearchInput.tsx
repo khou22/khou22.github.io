@@ -1,6 +1,7 @@
 "use client";
 
 import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import { useRouter } from "next/navigation";
 import { trackSearch } from "@/utils/analytics/ga";
 import { classNames } from "@/utils/style";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon/ArrowRightIcon";
@@ -10,15 +11,24 @@ type SearchInputProps = {
 };
 
 export const SearchInput: React.FC<SearchInputProps> = ({ initialQuery }) => {
+  const router = useRouter();
+
   return (
     <div className="relative flex w-full flex-row items-center justify-center bg-gradient-to-b from-gray-100/10 to-gray-50 pb-4 pt-8">
       <form
         action="/photography/search"
         onSubmit={(event) => {
+          event.preventDefault();
           const formData = new FormData(event.currentTarget);
           const query = formData.get("query");
           if (typeof query === "string") {
-            trackSearch(query);
+            const trimmed = query.trim();
+            if (trimmed) {
+              trackSearch(trimmed);
+              router.push(
+                `/photography/search?query=${encodeURIComponent(trimmed)}`,
+              );
+            }
           }
         }}
       >
