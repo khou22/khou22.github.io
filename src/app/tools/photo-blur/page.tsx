@@ -12,7 +12,9 @@ const PhotoBlurPage = () => {
       <h1 className="mb-4 text-center leading-loose">Photo Blur Tool</h1>
       <p>
         Simple, free, and easy to use photo blur tool to remove distractions
-        from your photos and hide sensitive information.
+        from your photos and hide sensitive information. Redacted areas are
+        replaced with non-deterministically scrambled, color-matched pixels
+        before blurring so original details cannot be reversed.
       </p>
       <PhotoBlurTool />
     </PageWrapper>

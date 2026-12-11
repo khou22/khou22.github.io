@@ -1,28 +1,37 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { UndoButton } from "./UndoButton";
+import { applyScrambledBlur } from "./scrambleBlur";
 import { Button } from "@/components/ui/button";
 import { classNames } from "@/utils/style";
 
 const DEFAULT_PIXEL_SIZE = 20;
 const DEFAULT_BRUSH_SIZE = 40;
 
+interface BrushStrokeState {
+  mask: Uint8Array;
+  width: number;
+  height: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  hasPixels: boolean;
+}
+
 export const PhotoBlurTool = () => {
   const fileUploadRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
+  const brushStrokeRef = useRef<BrushStrokeState | null>(null);
   const [mode, setMode] = useState<"brush" | "rect">("brush");
   const [isDrawing, setIsDrawing] = useState(false);
   const [startPos, setStartPos] = useState<{ x: number; y: number }>();
   const [history, setHistory] = useState<string[]>([]);
   const [pixelSize, setPixelSize] = useState(DEFAULT_PIXEL_SIZE);
   const [brushSize, setBrushSize] = useState(DEFAULT_BRUSH_SIZE);
-  const [currentMousePos, setCurrentMousePos] = useState<{
-    x: number;
-    y: number;
-  } | null>(null);
   const [lastBrushPos, setLastBrushPos] = useState<{
     x: number;
     y: number;
@@ -44,13 +53,21 @@ export const PhotoBlurTool = () => {
     };
   };
 
-  const saveHistory = () => {
+  const saveHistory = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     setHistory((h) => [...h, canvas.toDataURL()]);
-  };
+  }, []);
 
-  const loadFromDataUrl = (url: string) => {
+  const clearOverlay = useCallback(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
+    const ctx = overlay.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+  }, []);
+
+  const loadFromDataUrl = (url: string, resetHistory = true) => {
     const img = new Image();
     img.onload = () => {
       const canvas = canvasRef.current!;
@@ -98,11 +115,14 @@ export const PhotoBlurTool = () => {
       overlay.style.width = `${displayWidth}px`;
       overlay.style.height = `${displayHeight}px`;
 
-      const ctx = canvas.getContext("2d")!;
-      const bctx = baseCanvas.getContext("2d")!;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      const bctx = baseCanvas.getContext("2d", { willReadFrequently: true })!;
       ctx.drawImage(img, 0, 0);
       bctx.drawImage(img, 0, 0);
-      setHistory([canvas.toDataURL()]);
+      brushStrokeRef.current = null;
+      if (resetHistory) {
+        setHistory([canvas.toDataURL()]);
+      }
     };
     img.src = url;
   };
@@ -112,7 +132,7 @@ export const PhotoBlurTool = () => {
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string;
-      loadFromDataUrl(dataUrl);
+      loadFromDataUrl(dataUrl, true);
     };
     reader.readAsDataURL(file);
   };
@@ -145,29 +165,178 @@ export const PhotoBlurTool = () => {
     const imageFile = files.find((file) => file.type.startsWith("image/"));
 
     if (imageFile) {
-      console.log("Image file dropped:", imageFile);
       processFile(imageFile);
     }
   };
 
-  const pixelateRect = (x: number, y: number, w: number, h: number) => {
+  const scrambleBlurRect = (x: number, y: number, w: number, h: number) => {
     const canvas = canvasRef.current;
     const baseCanvas = baseCanvasRef.current;
-    if (!canvas || !baseCanvas) return;
-    const ctx = canvas.getContext("2d")!;
-    const bctx = baseCanvas.getContext("2d")!;
-    const temp = document.createElement("canvas");
-    const tw = Math.max(1, Math.floor(w / pixelSize));
-    const th = Math.max(1, Math.floor(h / pixelSize));
-    temp.width = tw;
-    temp.height = th;
-    const tctx = temp.getContext("2d")!;
-    tctx.imageSmoothingEnabled = false;
-    tctx.drawImage(baseCanvas, x, y, w, h, 0, 0, tw, th);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(temp, 0, 0, tw, th, x, y, w, h);
-    bctx.drawImage(canvas, 0, 0);
+    if (!canvas || !baseCanvas) return false;
+
+    const x0 = Math.max(0, Math.floor(x));
+    const y0 = Math.max(0, Math.floor(y));
+    const x1 = Math.min(canvas.width, Math.ceil(x + w));
+    const y1 = Math.min(canvas.height, Math.ceil(y + h));
+    const bw = x1 - x0;
+    const bh = y1 - y0;
+    if (bw <= 0 || bh <= 0) return false;
+
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const bctx = baseCanvas.getContext("2d", { willReadFrequently: true })!;
+
+    const sourceImageData = bctx.getImageData(x0, y0, bw, bh);
+    const scrambled = applyScrambledBlur(
+      { data: sourceImageData.data, width: bw, height: bh },
+      { pixelSize, alignToGlobalGrid: false },
+    );
+    const outImageData = new ImageData(scrambled, bw, bh);
+    ctx.putImageData(outImageData, x0, y0);
+    bctx.putImageData(outImageData, x0, y0);
+    return true;
   };
+
+  /**
+   * Stamps a circular brush dab into the active stroke mask and renders a live
+   * scrambled preview on the visible canvas without touching `baseCanvas`.
+   */
+  const paintBrushCircle = (cx: number, cy: number) => {
+    const canvas = canvasRef.current;
+    const baseCanvas = baseCanvasRef.current;
+    const stroke = brushStrokeRef.current;
+    if (!canvas || !baseCanvas || !stroke) return;
+
+    const radius = brushSize / 2;
+    const radiusSq = radius * radius;
+    const x0 = Math.max(0, Math.floor(cx - radius));
+    const y0 = Math.max(0, Math.floor(cy - radius));
+    const x1 = Math.min(canvas.width, Math.ceil(cx + radius));
+    const y1 = Math.min(canvas.height, Math.ceil(cy + radius));
+    const bw = x1 - x0;
+    const bh = y1 - y0;
+    if (bw <= 0 || bh <= 0) return;
+
+    const dabMask = new Uint8Array(bw * bh);
+    let newlyMarked = 0;
+
+    for (let y = y0; y < y1; y++) {
+      const dy = y + 0.5 - cy;
+      const dySq = dy * dy;
+      const globalRow = y * stroke.width;
+      const localRow = (y - y0) * bw;
+      for (let x = x0; x < x1; x++) {
+        const dx = x + 0.5 - cx;
+        if (dx * dx + dySq > radiusSq) continue;
+        const globalIdx = globalRow + x;
+        if (stroke.mask[globalIdx] === 0) {
+          stroke.mask[globalIdx] = 1;
+          dabMask[localRow + (x - x0)] = 1;
+          newlyMarked++;
+          if (x < stroke.minX) stroke.minX = x;
+          if (x > stroke.maxX) stroke.maxX = x;
+          if (y < stroke.minY) stroke.minY = y;
+          if (y > stroke.maxY) stroke.maxY = y;
+          stroke.hasPixels = true;
+        }
+      }
+    }
+
+    if (newlyMarked === 0) return;
+
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const bctx = baseCanvas.getContext("2d", { willReadFrequently: true })!;
+
+    // Read base pixels for color scheme extraction and current canvas pixels so
+    // already-previewed pixels in this bounding box remain untouched while dragging.
+    const baseData = bctx.getImageData(x0, y0, bw, bh);
+    const currentData = ctx.getImageData(x0, y0, bw, bh);
+    const previewScrambled = applyScrambledBlur(
+      { data: baseData.data, width: bw, height: bh },
+      {
+        pixelSize,
+        mask: dabMask,
+        alignToGlobalGrid: true,
+        originX: x0,
+        originY: y0,
+      },
+    );
+
+    for (let i = 0; i < dabMask.length; i++) {
+      if (dabMask[i] === 0) continue;
+      const idx = i * 4;
+      currentData.data[idx] = previewScrambled[idx];
+      currentData.data[idx + 1] = previewScrambled[idx + 1];
+      currentData.data[idx + 2] = previewScrambled[idx + 2];
+      currentData.data[idx + 3] = previewScrambled[idx + 3];
+    }
+    ctx.putImageData(currentData, x0, y0);
+  };
+
+  /**
+   * Re-synthesizes the entire accumulated brush stroke in one unified pass from
+   * `baseCanvas` so individual brush dabs cannot leak local spatial density
+   * (e.g. letter vs. whitespace positions along a brushed line of text).
+   */
+  const finalizeBrushStroke = useCallback(() => {
+    const canvas = canvasRef.current;
+    const baseCanvas = baseCanvasRef.current;
+    const stroke = brushStrokeRef.current;
+    brushStrokeRef.current = null;
+    if (!canvas || !baseCanvas || !stroke || !stroke.hasPixels) return false;
+
+    const x0 = stroke.minX;
+    const y0 = stroke.minY;
+    const bw = stroke.maxX - stroke.minX + 1;
+    const bh = stroke.maxY - stroke.minY + 1;
+
+    const localMask = new Uint8Array(bw * bh);
+    for (let y = 0; y < bh; y++) {
+      const srcOffset = (y0 + y) * stroke.width + x0;
+      localMask.set(stroke.mask.subarray(srcOffset, srcOffset + bw), y * bw);
+    }
+
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const bctx = baseCanvas.getContext("2d", { willReadFrequently: true })!;
+
+    const baseData = bctx.getImageData(x0, y0, bw, bh);
+    const unified = applyScrambledBlur(
+      { data: baseData.data, width: bw, height: bh },
+      {
+        pixelSize,
+        mask: localMask,
+        alignToGlobalGrid: true,
+        originX: x0,
+        originY: y0,
+      },
+    );
+
+    const outImageData = new ImageData(unified, bw, bh);
+    ctx.putImageData(outImageData, x0, y0);
+    bctx.putImageData(outImageData, x0, y0);
+    return true;
+  }, [pixelSize]);
+
+  // Finalize an in-progress stroke if the pointer is released outside the canvas.
+  useEffect(() => {
+    if (!isDrawing) return;
+
+    const handleWindowMouseUp = (e: MouseEvent) => {
+      if (e.target === canvasRef.current) return;
+      setIsDrawing(false);
+      setLastBrushPos(null);
+      if (mode === "brush") {
+        if (finalizeBrushStroke()) {
+          saveHistory();
+        }
+      }
+      clearOverlay();
+    };
+
+    window.addEventListener("mouseup", handleWindowMouseUp);
+    return () => {
+      window.removeEventListener("mouseup", handleWindowMouseUp);
+    };
+  }, [isDrawing, mode, finalizeBrushStroke, saveHistory, clearOverlay]);
 
   const drawBrushIndicator = (x: number, y: number) => {
     const overlay = overlayRef.current;
@@ -185,19 +354,24 @@ export const PhotoBlurTool = () => {
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!canvasRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     const pos = getPos(e);
     setIsDrawing(true);
     setStartPos(pos);
-    setCurrentMousePos(pos);
     setLastBrushPos(pos);
     if (mode === "brush") {
-      pixelateRect(
-        pos.x - brushSize / 2,
-        pos.y - brushSize / 2,
-        brushSize,
-        brushSize,
-      );
+      brushStrokeRef.current = {
+        mask: new Uint8Array(canvas.width * canvas.height),
+        width: canvas.width,
+        height: canvas.height,
+        minX: canvas.width,
+        minY: canvas.height,
+        maxX: -1,
+        maxY: -1,
+        hasPixels: false,
+      };
+      paintBrushCircle(pos.x, pos.y);
       drawBrushIndicator(pos.x, pos.y);
       // Don't save history here - wait until mouse up for complete stroke
     }
@@ -205,7 +379,6 @@ export const PhotoBlurTool = () => {
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const pos = getPos(e);
-    setCurrentMousePos(pos);
 
     if (!isDrawing || !canvasRef.current) {
       // Show brush indicator even when not drawing
@@ -222,28 +395,18 @@ export const PhotoBlurTool = () => {
           Math.pow(pos.x - lastBrushPos.x, 2) +
             Math.pow(pos.y - lastBrushPos.y, 2),
         );
-        const steps = Math.max(1, Math.floor(distance / (brushSize * 0.3))); // Overlap for smooth stroke
+        const steps = Math.max(1, Math.floor(distance / (brushSize * 0.25))); // Overlap for smooth stroke
 
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
           const interpX = lastBrushPos.x + (pos.x - lastBrushPos.x) * t;
           const interpY = lastBrushPos.y + (pos.y - lastBrushPos.y) * t;
 
-          pixelateRect(
-            interpX - brushSize / 2,
-            interpY - brushSize / 2,
-            brushSize,
-            brushSize,
-          );
+          paintBrushCircle(interpX, interpY);
         }
       } else {
         // First brush stroke
-        pixelateRect(
-          pos.x - brushSize / 2,
-          pos.y - brushSize / 2,
-          brushSize,
-          brushSize,
-        );
+        paintBrushCircle(pos.x, pos.y);
       }
 
       setLastBrushPos(pos);
@@ -275,54 +438,37 @@ export const PhotoBlurTool = () => {
       const y = Math.min(startPos.y, pos.y);
       const w = Math.abs(pos.x - startPos.x);
       const h = Math.abs(pos.y - startPos.y);
-      pixelateRect(x, y, w, h);
-      if (overlayRef.current) {
-        const ctx = overlayRef.current.getContext("2d")!;
-        ctx.clearRect(
-          0,
-          0,
-          overlayRef.current.width,
-          overlayRef.current.height,
-        );
+      const changed = scrambleBlurRect(x, y, w, h);
+      clearOverlay();
+      if (changed) {
+        saveHistory();
       }
-      saveHistory();
     } else if (mode === "brush") {
-      // Save history after brush stroke is complete
-      saveHistory();
-      if (overlayRef.current) {
-        // Clear brush indicator when done drawing
-        const ctx = overlayRef.current.getContext("2d")!;
-        ctx.clearRect(
-          0,
-          0,
-          overlayRef.current.width,
-          overlayRef.current.height,
-        );
+      // Unify and save history after brush stroke is complete
+      if (finalizeBrushStroke()) {
+        saveHistory();
       }
+      clearOverlay();
     }
   };
 
   const handleMouseLeave = () => {
-    setCurrentMousePos(null);
     setLastBrushPos(null);
-    if (overlayRef.current) {
-      const ctx = overlayRef.current.getContext("2d")!;
-      ctx.clearRect(0, 0, overlayRef.current.width, overlayRef.current.height);
-    }
+    clearOverlay();
   };
 
   const undo = () => {
     if (history.length <= 1) return;
     const newHistory = history.slice(0, -1);
     setHistory(newHistory);
-    loadFromDataUrl(newHistory[newHistory.length - 1]);
+    loadFromDataUrl(newHistory[newHistory.length - 1], false);
   };
 
   const jumpToHistoryState = (index: number) => {
     if (index < 0 || index >= history.length) return;
     const newHistory = history.slice(0, index + 1);
     setHistory(newHistory);
-    loadFromDataUrl(newHistory[newHistory.length - 1]);
+    loadFromDataUrl(newHistory[newHistory.length - 1], false);
   };
 
   const download = () => {
