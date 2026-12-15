@@ -7,15 +7,14 @@ import { PhotoAlbumCover } from "@/components/organisms/PhotoAlbumCover/PhotoAlb
 import { privatePhotoAlbums } from "@/constants/privatePhotoAlbums";
 
 type RouteParams = {
-  params: {
+  params: Promise<{
     album_id: string;
-  };
+  }>;
 };
 
 export async function GET(_: NextRequest, context: RouteParams) {
-  const album = privatePhotoAlbums.find(
-    ({ id }) => id === context.params.album_id,
-  );
+  const { album_id } = await context.params;
+  const album = privatePhotoAlbums.find(({ id }) => id === album_id);
 
   if (!album) {
     notFound();

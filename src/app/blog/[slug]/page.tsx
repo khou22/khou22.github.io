@@ -1,4 +1,4 @@
-import { Metadata, NextPage } from "next";
+import { Metadata } from "next";
 import moment from "moment";
 import Link from "next/link";
 import { BlogPageParams } from "./types";
@@ -29,8 +29,9 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({
-  params: { slug },
+  params,
 }: BlogPageParams): Promise<Metadata> {
+  const { slug } = await params;
   let post: HydratedBlogPost;
   try {
     post = await getPost(slug);
@@ -70,7 +71,8 @@ const PostNotFound = ({ slug }: { slug: string }) => (
   </PageWrapper>
 );
 
-const BlogPostPage: NextPage<BlogPageParams> = async ({ params: { slug } }) => {
+const BlogPostPage = async ({ params }: BlogPageParams) => {
+  const { slug } = await params;
   let post: HydratedBlogPost | undefined;
   try {
     post = await getPost(slug);

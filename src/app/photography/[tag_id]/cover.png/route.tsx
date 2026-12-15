@@ -11,15 +11,16 @@ import { PhotoAlbumCover } from "@/components/organisms/PhotoAlbumCover/PhotoAlb
 import { siteMetadata } from "@/constants/siteMetadata";
 
 type RouteParams = {
-  params: {
+  params: Promise<{
     tag_id: string;
-  };
+  }>;
 };
 
 export async function GET(_: NextRequest, context: RouteParams) {
+  const { tag_id } = await context.params;
   const photoTag = findKey(
     tagMetadata,
-    ({ slug }) => slug === context.params.tag_id,
+    ({ slug }) => slug === tag_id,
   ) as PhotoTags;
   const metadata = tagMetadata[photoTag];
 

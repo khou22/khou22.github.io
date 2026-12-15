@@ -12,12 +12,20 @@ import { CustomLink } from "@/components/atoms/CustomLink/CustomLink";
 import { siteMetadata } from "@/constants/siteMetadata";
 import { ogImageSize } from "@/constants/ogImage";
 
-type PageProps = { params: {}; searchParams: { query: string } };
+type PageProps = {
+  searchParams: Promise<{ query?: string | string[] }>;
+};
 
-export const generateMetadata = ({
-  searchParams: { query },
-}: PageProps): Metadata => {
-  const title = `Searching for ${query} photos | Kevin Hou Photography`;
+const normalizeQuery = (query?: string | string[]): string =>
+  Array.isArray(query) ? query[0] ?? "" : query ?? "";
+
+export const generateMetadata = async ({
+  searchParams,
+}: PageProps): Promise<Metadata> => {
+  const query = normalizeQuery((await searchParams).query);
+  const title = query
+    ? `Searching for ${query} photos | Kevin Hou Photography`
+    : "Search Photos | Kevin Hou Photography";
 
   return {
     title,
@@ -59,7 +67,8 @@ export const generateMetadata = ({
   };
 };
 
-const SearchPage = async ({ searchParams: { query } }: PageProps) => {
+const SearchPage = async ({ searchParams }: PageProps) => {
+  const query = normalizeQuery((await searchParams).query);
   const matchingTags: PhotoTags[] = Object.values(PhotoTags).filter((tag) => {
     return (
       tag.toLowerCase().includes(query.toLowerCase()) ||

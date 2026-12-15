@@ -1,4 +1,3 @@
-import { NextPage } from "next";
 import { notFound } from "next/navigation";
 import { TagIcon } from "@/components/icons/TagIcon/TagIcon";
 import { PageWrapper } from "@/components/organisms/PageWrapper/PageWrapper";
@@ -6,13 +5,15 @@ import { PostList } from "@/components/organisms/PostList/PostList";
 import { Badge } from "@/components/ui/badge";
 import { getPosts, getPostsByTag } from "@/utils/blog/posts";
 
-type PageParams = {
-  params: {
-    tag_id: string;
-  };
+type TagRouteParams = {
+  tag_id: string;
 };
 
-export async function generateStaticParams(): Promise<PageParams["params"][]> {
+type PageParams = {
+  params: Promise<TagRouteParams>;
+};
+
+export async function generateStaticParams(): Promise<TagRouteParams[]> {
   const allTags = new Set<string>();
   const allPosts = await getPosts();
 
@@ -30,7 +31,8 @@ export async function generateStaticParams(): Promise<PageParams["params"][]> {
   });
 }
 
-const BlogTagPage: NextPage<PageParams> = async ({ params: { tag_id } }) => {
+const BlogTagPage = async ({ params }: PageParams) => {
+  const { tag_id } = await params;
   const posts = await getPostsByTag(tag_id);
 
   if (posts.length === 0) {

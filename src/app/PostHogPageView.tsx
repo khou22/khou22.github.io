@@ -1,13 +1,10 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { usePostHog } from "posthog-js/react";
 
-/**
- * Manually capture pageviews since Next.js behaves like a single page app.
- */
-export default function PostHogPageView(): null {
+function PostHogPageViewInner(): null {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const posthog = usePostHog();
@@ -24,4 +21,15 @@ export default function PostHogPageView(): null {
   }, [pathname, searchParams, posthog]);
 
   return null;
+}
+
+/**
+ * Manually capture pageviews since Next.js behaves like a single page app.
+ */
+export default function PostHogPageView() {
+  return (
+    <Suspense fallback={null}>
+      <PostHogPageViewInner />
+    </Suspense>
+  );
 }

@@ -1,5 +1,4 @@
 import { ArrowLeftIcon, ExclamationTriangleIcon } from "@radix-ui/react-icons";
-import { NextPage } from "next";
 import { notFound } from "next/navigation";
 import { PhotoSearchForm } from "../../PhotoSearchForm";
 import { PhotoManagementCard } from "@/components/molecules/PhotoManagementCard/PhotoManagementCard";
@@ -13,13 +12,14 @@ import { CustomLink } from "@/components/atoms/CustomLink/CustomLink";
 import { PAGES } from "@/utils/pages";
 
 type PageProps = {
-  params: {
+  params: Promise<{
     query: string[];
-  };
+  }>;
 };
 
-const PhotoSearchPage: NextPage<PageProps> = async ({ params }) => {
-  const query = decodeURIComponent(params.query.join("/"));
+const PhotoSearchPage = async ({ params }: PageProps) => {
+  const { query: querySegments } = await params;
+  const query = decodeURIComponent(querySegments.join("/"));
   if (!query) {
     notFound();
   }
