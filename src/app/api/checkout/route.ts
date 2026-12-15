@@ -2,13 +2,13 @@ import { NextRequest } from "next/server";
 import Stripe from "stripe";
 import { photoPricing } from "@/constants/photoPricing";
 import { PhotoTags } from "@/constants/photoTags/photoTags";
-import { getTagsForPhotoID } from "@/data/photos/photoDbManager";
+import { getTagsForPhotoIDs } from "@/data/photos/photoDbManager";
 import {
   CartItem,
   MAX_CART_LINES,
   MAX_ITEM_QTY,
 } from "@/utils/cart/cartCookie";
-import { castPhotoID, isThumbnail } from "@/utils/cdn/cdnAssets";
+import { castPhotoID, isThumbnail, PhotoIdType } from "@/utils/cdn/cdnAssets";
 import { PAGES } from "@/utils/pages";
 import { getPrintProduct } from "@/utils/printProduct";
 import { siteMetadata } from "@/constants/siteMetadata";
@@ -53,7 +53,17 @@ export async function POST(request: NextRequest) {
       return new Response("Too many items in cart", { status: 400 });
     }
 
-    const line_items: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+    // Validate items and merge duplicate (photoID, variantId) entries so a
+    // hand-crafted request cannot bypass MAX_ITEM_QTY via duplicate lines.
+    const mergedItems = new Map<
+      string,
+      {
+        photoID: PhotoIdType;
+        variant: (typeof photoPricing)[number];
+        qty: number;
+      }
+    >();
+
     for (const item of body.items) {
       if (!item || typeof item !== "object") {
         throw new CheckoutValidationError("Invalid cart item");
@@ -69,16 +79,6 @@ export async function POST(request: NextRequest) {
         throw new CheckoutValidationError(`Unknown photo: ${item.photoID}`);
       }
 
-      // The product page hides the "Add to cart" button for photos tagged
-      // NotForSale; enforce the same rule here so a hand-crafted request
-      // can't buy one.
-      const tags = await getTagsForPhotoID(photoID);
-      if (tags.includes(PhotoTags.NotForSale)) {
-        throw new CheckoutValidationError(
-          `Photo is not for sale: ${item.photoID}`,
-        );
-      }
-
       const variant = photoPricing.find((v) => v.id === item.variantId);
       if (!variant || !variant.inStock) {
         throw new CheckoutValidationError(
@@ -92,9 +92,36 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const key = `${photoID}::${variant.id}`;
+      const existing = mergedItems.get(key);
+      if (existing) {
+        existing.qty = Math.min(existing.qty + item.qty, MAX_ITEM_QTY);
+      } else {
+        mergedItems.set(key, {
+          photoID,
+          variant,
+          qty: Math.min(item.qty, MAX_ITEM_QTY),
+        });
+      }
+    }
+
+    // The product page hides the "Add to cart" button for photos tagged
+    // NotForSale; enforce the same rule here in a single batched DB query.
+    const uniquePhotoIDs = Array.from(mergedItems.values()).map(
+      (entry) => entry.photoID,
+    );
+    const tagsByPhotoID = await getTagsForPhotoIDs(uniquePhotoIDs);
+
+    const line_items: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+    for (const { photoID, variant, qty } of Array.from(mergedItems.values())) {
+      const tags = tagsByPhotoID.get(photoID) ?? [];
+      if (tags.includes(PhotoTags.NotForSale)) {
+        throw new CheckoutValidationError(`Photo is not for sale: ${photoID}`);
+      }
+
       const product = getPrintProduct(photoID, variant);
       line_items.push({
-        quantity: Math.min(item.qty, MAX_ITEM_QTY),
+        quantity: qty,
         price_data: {
           currency: "usd",
           unit_amount: Math.round(variant.price * 100),
@@ -103,8 +130,8 @@ export async function POST(request: NextRequest) {
             description: product.description,
             images: [product.image],
             metadata: {
-              photoID: item.photoID,
-              variantId: item.variantId,
+              photoID,
+              variantId: variant.id,
             },
           },
         },

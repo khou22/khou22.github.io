@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { NextRequest } from "next/server";
 import { DeletePhotoRequest } from "./types";
-import { connectToPhotoDb, deletePhoto } from "@/data/photos/photoDbManager";
+import { deletePhoto } from "@/data/photos/photoDbManager";
 import {
   castPhotoID,
   getPhotoPath,
@@ -16,7 +16,6 @@ export async function POST(req: NextRequest) {
   }
 
   const reqBody = (await req.json()) as DeletePhotoRequest;
-  const db = await connectToPhotoDb();
 
   try {
     const { photo_id: photoIdStr } = reqBody;
@@ -53,7 +52,5 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error(error);
     return new Response(JSON.stringify(error), { status: 500 });
-  } finally {
-    db.close();
   }
 }
