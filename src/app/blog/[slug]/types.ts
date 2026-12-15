@@ -1,8 +1,8 @@
 export type BlogPageParams = {
-  params: {
+  params: Promise<{
     /**
      * Slug of the blog post.
      */
     slug: string;
-  };
+  }>;
 };

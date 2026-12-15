@@ -10,9 +10,7 @@ import { siteMetadata } from "@/constants/siteMetadata";
  * Endpoint to return a clean markdown file for the blog post.
  */
 export async function GET(_req: NextRequest, context: BlogPageParams) {
-  const {
-    params: { slug },
-  } = context;
+  const { slug } = await context.params;
 
   let post: HydratedBlogPost | undefined;
   try {

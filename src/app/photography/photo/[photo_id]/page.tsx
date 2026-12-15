@@ -35,17 +35,18 @@ import { TrackedPhotoLink } from "@/components/atoms/TrackedPhotoLink/TrackedPho
 import { getPhotoSize } from "@/utils/photos/getPhotoSize";
 
 export type PageProps = {
-  params: {
+  params: Promise<{
     /**
      * The URL component for the photo ID (ie. removed the leading `photography/)
      */
     photo_id: string;
-  };
+  }>;
 };
 
 export const generateMetadata = async ({
-  params: { photo_id: photoIdURLComponent },
+  params,
 }: PageProps): Promise<Metadata> => {
+  const { photo_id: photoIdURLComponent } = await params;
   const photoID = getPhotoIDFromURLComponent(photoIdURLComponent);
   if (!photoID) {
     notFound();
@@ -103,9 +104,8 @@ export const generateMetadata = async ({
   };
 };
 
-const PhotoByIDPage = async ({
-  params: { photo_id: photoIdURLComponent },
-}: PageProps) => {
+const PhotoByIDPage = async ({ params }: PageProps) => {
+  const { photo_id: photoIdURLComponent } = await params;
   const photoID = getPhotoIDFromURLComponent(photoIdURLComponent);
   if (!photoID) {
     notFound();

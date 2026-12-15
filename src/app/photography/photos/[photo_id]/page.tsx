@@ -3,20 +3,19 @@ import { getPhotoIDFromURLComponent } from "@/utils/cdn/cdnAssets";
 import { PAGES } from "@/utils/pages";
 
 export type PageProps = {
-  params: {
+  params: Promise<{
     /**
      * The URL component for the photo ID (ie. removed the leading `photography/)
      */
     photo_id: string;
-  };
+  }>;
 };
 
 /**
  * Redirects to the new photo page for the given photo ID.
  */
-const RedirectPhotoPage = ({
-  params: { photo_id: photoIdURLComponent },
-}: PageProps) => {
+const RedirectPhotoPage = async ({ params }: PageProps) => {
+  const { photo_id: photoIdURLComponent } = await params;
   // Parse URL component into string.
   const photoIdStr = decodeURIComponent(photoIdURLComponent);
 

@@ -11,16 +11,17 @@ import { PAGES } from "@/utils/pages";
 const photosPerPage = 40;
 
 type PageProps = {
-  params: {
+  params: Promise<{
     page_number: string;
-  };
+  }>;
 };
 
-const PhotoAdminPage: React.FC<PageProps> = async ({ params }) => {
+const PhotoAdminPage = async ({ params }: PageProps) => {
+  const { page_number } = await params;
   const photoIDs = getPhotoIDs();
   const tagsByPhotoID = await getMetadataByPhotoID();
 
-  const page = Number(params.page_number);
+  const page = Number(page_number);
   const startIndex = (page - 1) * photosPerPage;
   const endIndex = startIndex + photosPerPage;
 

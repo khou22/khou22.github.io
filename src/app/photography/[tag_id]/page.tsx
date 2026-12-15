@@ -16,13 +16,15 @@ import { tagMetadata } from "@/constants/photoTags/tagMetadata";
 import { siteMetadata } from "@/constants/siteMetadata";
 import { ogImageSize } from "@/constants/ogImage";
 
-type PageProps = {
-  params: {
-    tag_id: string;
-  };
+type TagRouteParams = {
+  tag_id: string;
 };
 
-export async function generateStaticParams(): Promise<PageProps["params"][]> {
+type PageProps = {
+  params: Promise<TagRouteParams>;
+};
+
+export async function generateStaticParams(): Promise<TagRouteParams[]> {
   return Object.values(PhotoTags).map((value) => {
     return {
       tag_id: value,
@@ -30,10 +32,13 @@ export async function generateStaticParams(): Promise<PageProps["params"][]> {
   });
 }
 
-export const generateMetadata = ({ params }: PageProps): Metadata => {
+export const generateMetadata = async ({
+  params,
+}: PageProps): Promise<Metadata> => {
+  const { tag_id } = await params;
   const photoTag = findKey(
     tagMetadata,
-    ({ slug }) => slug === params.tag_id,
+    ({ slug }) => slug === tag_id,
   ) as PhotoTags;
 
   if (!photoTag) {
@@ -84,9 +89,10 @@ export const generateMetadata = ({ params }: PageProps): Metadata => {
 };
 
 const TagPage = async ({ params }: PageProps) => {
+  const { tag_id } = await params;
   const photoTag = findKey(
     tagMetadata,
-    ({ slug }) => slug === params.tag_id,
+    ({ slug }) => slug === tag_id,
   ) as PhotoTags;
   const metadata = tagMetadata[photoTag];
 

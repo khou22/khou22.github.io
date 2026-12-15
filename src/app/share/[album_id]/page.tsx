@@ -13,13 +13,15 @@ import { getPhotoSize } from "@/utils/photos/getPhotoSize";
 import { Button } from "@/components/ui/button";
 import { LinkExternalIcon } from "@/components/icons/LinkExternalIcon/LinkExternalIcon";
 
-type PageProps = {
-  params: {
-    album_id: string;
-  };
+type AlbumRouteParams = {
+  album_id: string;
 };
 
-export async function generateStaticParams(): Promise<PageProps["params"][]> {
+type PageProps = {
+  params: Promise<AlbumRouteParams>;
+};
+
+export async function generateStaticParams(): Promise<AlbumRouteParams[]> {
   return privatePhotoAlbums.map((album) => {
     return {
       album_id: album.id,
@@ -30,7 +32,8 @@ export async function generateStaticParams(): Promise<PageProps["params"][]> {
 export const generateMetadata = async ({
   params,
 }: PageProps): Promise<Metadata> => {
-  const album = privatePhotoAlbums.find(({ id }) => id === params.album_id);
+  const { album_id } = await params;
+  const album = privatePhotoAlbums.find(({ id }) => id === album_id);
 
   if (!album) {
     notFound();
@@ -38,7 +41,7 @@ export const generateMetadata = async ({
 
   const title = `${album.name} | Kevin Hou Photography`;
 
-  let coverImage = PAGES.SHARE.ALBUM_COVER(params.album_id);
+  let coverImage = PAGES.SHARE.ALBUM_COVER(album_id);
   let size: { width?: number; height?: number } = {
     width: siteMetadata.previewCard.width,
     height: siteMetadata.previewCard.height,
@@ -91,7 +94,8 @@ export const generateMetadata = async ({
 };
 
 const ShareAlbumPage = async ({ params }: PageProps) => {
-  const album = privatePhotoAlbums.find(({ id }) => id === params.album_id);
+  const { album_id } = await params;
+  const album = privatePhotoAlbums.find(({ id }) => id === album_id);
 
   if (!album) {
     notFound();

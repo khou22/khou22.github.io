@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { BlogPageContent } from "../../BlogPageContent";
 import { getPaginatedPosts } from "@/utils/blog/posts";
 
+type BlogPaginatedParams = {
+  page_number: string;
+};
+
 type BlogPaginatedPageProps = {
-  params: {
-    page_number: string;
-  };
+  params: Promise<BlogPaginatedParams>;
 };
 
 export const dynamicParams = false;
@@ -16,9 +18,7 @@ const parsePageNumber = (pageNumber: string) => {
   return Number.isInteger(page) && page > 1 ? page : null;
 };
 
-export async function generateStaticParams(): Promise<
-  BlogPaginatedPageProps["params"][]
-> {
+export async function generateStaticParams(): Promise<BlogPaginatedParams[]> {
   const { totalPages } = await getPaginatedPosts(1);
 
   return Array.from({ length: Math.max(totalPages - 1, 0) }, (_, index) => ({
@@ -27,8 +27,9 @@ export async function generateStaticParams(): Promise<
 }
 
 export async function generateMetadata({
-  params: { page_number },
+  params,
 }: BlogPaginatedPageProps): Promise<Metadata> {
+  const { page_number } = await params;
   const page = parsePageNumber(page_number);
 
   if (!page) {
@@ -45,7 +46,8 @@ export async function generateMetadata({
   };
 }
 
-const BlogPaginatedPage = ({ params: { page_number } }: BlogPaginatedPageProps) => {
+const BlogPaginatedPage = async ({ params }: BlogPaginatedPageProps) => {
+  const { page_number } = await params;
   const page = parsePageNumber(page_number);
 
   if (!page) {

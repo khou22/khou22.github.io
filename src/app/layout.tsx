@@ -3,16 +3,12 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import { HydrationOverlay } from "@builder.io/react-hydration-overlay";
 import { Cutive_Mono, Montserrat, Mulish } from "next/font/google";
 import "./globals.css";
-import dynamic from "next/dynamic";
 import { PHProvider } from "./providers";
+import PostHogPageView from "./PostHogPageView";
 import { siteMetadata } from "@/constants/siteMetadata";
 import { NavBar } from "@/components/organisms/NavBar/NavBar";
 import { Footer } from "@/components/organisms/Footer/Footer";
 import { classNames } from "@/utils/style";
-
-const PostHogPageView = dynamic(() => import("./PostHogPageView"), {
-  ssr: false,
-});
 
 const headerFont = Mulish({
   subsets: ["latin"],

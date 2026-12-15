@@ -9,14 +9,15 @@ import { CustomLink } from "@/components/atoms/CustomLink/CustomLink";
 import { PAGES } from "@/utils/pages";
 
 type PageProps = {
-  params: {
+  params: Promise<{
     subdir: string;
-  };
+  }>;
 };
 
-const PhotoAdminSubdirectoryPage: React.FC<PageProps> = async ({ params }) => {
+const PhotoAdminSubdirectoryPage = async ({ params }: PageProps) => {
+  const { subdir } = await params;
   const photoIDs = getPhotoIDs().filter((id) => {
-    return id.startsWith(`photography/${params.subdir}`);
+    return id.startsWith(`photography/${subdir}`);
   });
   if (photoIDs.length === 0) {
     notFound();
@@ -35,7 +36,7 @@ const PhotoAdminSubdirectoryPage: React.FC<PageProps> = async ({ params }) => {
           <span>Back to Admin</span>
         </CustomLink>
       </div>
-      <h1>Photos in {params.subdir}/</h1>
+      <h1>Photos in {subdir}/</h1>
       <p>Number of Photos: {photoIDs.length}</p>
       <div className="grid grid-cols-1 gap-4">
         {photoIDs.map((photoID) => (
