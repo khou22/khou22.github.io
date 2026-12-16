@@ -33,6 +33,15 @@ const nextConfig = {
       },
     ],
   },
+  experimental: {
+    outputFileTracingIncludes: {
+      "/api/checkout": ["./src/data/photos/photo_db.sqlite"],
+      "/photography/**/*": ["./src/data/photos/photo_db.sqlite"],
+    },
+    outputFileTracingExcludes: {
+      "*": ["./docs/**"],
+    },
+  },
 };
 
 const bundledConfig = withBundleAnalyzer(nextConfig);

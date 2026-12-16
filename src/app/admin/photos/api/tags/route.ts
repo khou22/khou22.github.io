@@ -52,6 +52,6 @@ VALUES ${placeholders}`,
     console.error(error);
     return new Response(JSON.stringify(error), { status: 500 });
   } finally {
-    db.close();
+    await db.close();
   }
 }

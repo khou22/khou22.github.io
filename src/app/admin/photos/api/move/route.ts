@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { NextRequest } from "next/server";
 import { PhotoMoveRequest } from "./types";
-import { connectToPhotoDb, renamePhotoID } from "@/data/photos/photoDbManager";
+import { renamePhotoID } from "@/data/photos/photoDbManager";
 import {
   castPhotoID,
   getPhotoPath,
@@ -17,7 +17,6 @@ export async function POST(req: NextRequest) {
   }
 
   const reqBody = (await req.json()) as PhotoMoveRequest;
-  const db = await connectToPhotoDb();
 
   try {
     const { photo_id: photoIdStr, dest_path } = reqBody;
@@ -83,7 +82,5 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error(error);
     return new Response(JSON.stringify(error), { status: 500 });
-  } finally {
-    db.close();
   }
 }
